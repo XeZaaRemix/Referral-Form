@@ -1,11 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState } from "react";
 import { ArrowRight } from "lucide-react";
 import { signIn } from "../actions";
 
 export default function LoginForm() {
-  const [message, action, pending] = useActionState(signIn, "");
+  const router = useRouter();
+  const [message, action, pending] = useActionState(async (previous: string, form: FormData) => {
+    const result = await signIn(previous, form);
+    if (!result) router.replace("/staff/");
+    return result;
+  }, "");
   return <form className="login-form" action={action}>
     <div className="field"><label htmlFor="email">อีเมลเจ้าหน้าที่</label><input id="email" name="email" type="email" autoComplete="username" required placeholder="staff@hospital.example" /></div>
     <div className="field"><label htmlFor="password">รหัสผ่าน</label><input id="password" name="password" type="password" autoComplete="current-password" required /></div>

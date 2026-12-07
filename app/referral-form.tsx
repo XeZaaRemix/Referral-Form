@@ -34,7 +34,7 @@ export default function ReferralForm() {
     <h2>ส่งข้อมูลแล้ว</h2>
     <p>ระบบได้รับข้อมูลแล้วและกำลังรอเจ้าหน้าที่รับเคส</p>
     <div className="reference"><small>เลขอ้างอิงสำหรับติดต่อโรงพยาบาล</small><strong>{state.reference}</strong></div>
-    <a className="secondary-button" href="/">กรอกใบส่งต่อใหม่</a>
+    <button className="secondary-button" onClick={() => window.location.reload()}>กรอกใบส่งต่อใหม่</button>
   </section>;
 
   return <form className="card referral-card" action={action}>

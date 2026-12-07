@@ -1,15 +1,12 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ClipboardList, LogOut, Search } from "lucide-react";
-import Link from "next/link";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { bangkokDate, displayTime, statuses, statusLabels, type Status } from "@/lib/referral";
-import { isConfigured, staffClient } from "@/lib/supabase";
-import { filterReferrals, signOut } from "./actions";
-import { AdvanceButton, QueueRefresh } from "./controls";
+import { browserClient } from "@/lib/supabase";
+import { AdvanceButton } from "./controls";
 
-export const dynamic = "force-dynamic";
-
-type Params = Record<string, string | string[] | undefined>;
 type Referral = {
   id: string;
   reference: string;
@@ -28,78 +25,132 @@ type Referral = {
 };
 const pageSize = 25;
 
-export default async function Staff({ searchParams }: { searchParams: Promise<Params> }) {
-  if (!isConfigured()) redirect("/staff/login");
-  const client = await staffClient();
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) redirect("/staff/login");
-  const { data: member, error: membershipError } = await client.from("staff_members").select("user_id").eq("user_id", user.id).maybeSingle();
-  if (!member) return <main className="login-shell"><section className="card login-card">
-    <h1>{membershipError ? "ตรวจสอบสิทธิ์ไม่สำเร็จ" : "บัญชียังไม่ได้รับสิทธิ์"}</h1>
+type Filters = { q: string; status?: Status; start: string; end: string; page: number };
+type Queue = { referrals: Referral[]; count: number; error: boolean };
+const emptyFilters: Filters = { q: "", start: "", end: "", page: 1 };
+
+export default function Staff() {
+  const router = useRouter();
+  const [access, setAccess] = useState<"checking" | "ready" | "denied" | "error">("checking");
+  const [filters, setFilters] = useState(emptyFilters);
+  const [queue, setQueue] = useState<Queue | null>(null);
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const { q, status, start, end, page } = filters;
+
+  useEffect(() => {
+    const client = browserClient();
+    if (!client) {
+      router.replace("/staff/login/");
+      return;
+    }
+
+    let active = true;
+    async function checkAccess() {
+      const { data: { user } } = await client!.auth.getUser();
+      if (!active) return;
+      if (!user) {
+        router.replace("/staff/login/");
+        return;
+      }
+      const { data, error } = await client!.from("staff_members").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (active) setAccess(error ? "error" : data ? "ready" : "denied");
+    }
+    void checkAccess();
+    return () => { active = false; };
+  }, [router]);
+
+  useEffect(() => {
+    const client = browserClient();
+    if (!client || access !== "ready") return;
+
+    const controller = new AbortController();
+    async function load() {
+      const startTime = bangkokDate(start + "T00:00");
+      const endTime = bangkokDate(end + "T23:59");
+      let query = client!.from("referrals")
+        .select("id, reference, status, created_at, patient_name, patient_age, symptoms, incident_at, expected_at, contact_name, contact_phone, accepted_at, arrived_at, closed_at", { count: "exact" })
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range((page - 1) * pageSize, page * pageSize - 1);
+      if (q) {
+        const literal = q.replace(/[\\%_*]/g, "\\$&");
+        query = query.ilike(/^RF-[0-9a-f]+$/i.test(q) ? "reference" : "patient_name", "%" + literal + "%");
+      }
+      if (status) query = query.eq("status", status);
+      if (startTime) query = query.gte("created_at", startTime);
+      if (endTime) query = query.lt("created_at", new Date(Date.parse(endTime) + 60000).toISOString());
+      const { data, error, count } = await query.abortSignal(controller.signal);
+      if (!controller.signal.aborted) setQueue({
+        referrals: (data ?? []) as Referral[],
+        count: count ?? 0,
+        error: Boolean(error),
+      });
+    }
+    void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, 15000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [access, q, status, start, end, page, revision, refresh]);
+
+  async function signOut() {
+    setAccess("checking");
+    setQueue(null);
+    await browserClient()?.auth.signOut({ scope: "local" });
+    router.replace("/staff/login/");
+  }
+
+  function filterReferrals(form: FormData) {
+    setQueue(null);
+    setFilters({
+      q: String(form.get("q") ?? "").trim().slice(0, 120),
+      status: statuses.find((value) => value === form.get("status")),
+      start: String(form.get("from") ?? ""),
+      end: String(form.get("to") ?? ""),
+      page: 1,
+    });
+    refresh();
+  }
+
+  function changePage(target: number) {
+    setQueue(null);
+    setFilters((current) => ({ ...current, page: target }));
+  }
+
+  if (access === "checking") return <main className="login-shell"><p role="status">กำลังตรวจสอบสิทธิ์…</p></main>;
+  if (access !== "ready") return <main className="login-shell"><section className="card login-card">
+    <h1>{access === "error" ? "ตรวจสอบสิทธิ์ไม่สำเร็จ" : "บัญชียังไม่ได้รับสิทธิ์"}</h1>
     <p>กรุณาติดต่อผู้ดูแลระบบโรงพยาบาล</p>
-    <form action={signOut}><button className="secondary-button">ออกจากระบบ</button></form>
+    <button className="secondary-button" onClick={signOut}>ออกจากระบบ</button>
   </section></main>;
 
-  const params = await searchParams;
-  const read = (key: string) => typeof params[key] === "string" ? params[key] : "";
-  let q = "";
-  try {
-    q = decodeURIComponent((await cookies()).get("referral_staff_search")?.value ?? "").slice(0, 120);
-  } catch {
-    // An invalid cookie is equivalent to an empty search.
-  }
-  const status = statuses.find((value) => value === read("status"));
-  const start = read("from");
-  const end = read("to");
-  const startTime = bangkokDate(start + "T00:00");
-  const endTime = bangkokDate(end + "T23:59");
-  const rawPage = Number(read("page"));
-  const page = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 10000 ? rawPage : 1;
-  let query = client.from("referrals")
-    .select("id, reference, status, created_at, patient_name, patient_age, symptoms, incident_at, expected_at, contact_name, contact_phone, accepted_at, arrived_at, closed_at", { count: "exact" })
-    .order("created_at", { ascending: false }).order("id", { ascending: false })
-    .range((page - 1) * pageSize, page * pageSize - 1);
-  if (q) {
-    const literal = q.replace(/[\\%_*]/g, "\\$&");
-    query = query.ilike(/^RF-[0-9a-f]+$/i.test(q) ? "reference" : "patient_name", "%" + literal + "%");
-  }
-  if (status) query = query.eq("status", status);
-  if (startTime) query = query.gte("created_at", startTime);
-  if (endTime) query = query.lt("created_at", new Date(Date.parse(endTime) + 60000).toISOString());
-  const { data, error, count } = await query;
-  const referrals = (data ?? []) as Referral[];
-
-  function pageLink(target: number) {
-    const filters = new URLSearchParams();
-    for (const key of ["status", "from", "to"]) {
-      if (read(key)) filters.set(key, read(key));
-    }
-    filters.set("page", String(target));
-    return "/staff?" + filters;
-  }
-
   return <main className="staff-shell">
-    <QueueRefresh />
     <div className="staff-heading">
       <div>
         <span className="intro-icon"><ClipboardList size={26} /></span>
         <h1>คิวรับผู้ป่วย</h1>
         <p>ดูใบส่งต่อใหม่ อัปเดตสถานะ และค้นเคสย้อนหลัง</p>
       </div>
-      <form action={signOut}><button className="secondary-button"><LogOut size={17} /> ออกจากระบบ</button></form>
+      <button className="secondary-button" onClick={signOut}><LogOut size={17} /> ออกจากระบบ</button>
     </div>
-    <form className="card filter-bar" action={filterReferrals}>
+    <form className="card filter-bar" onSubmit={(event) => {
+      event.preventDefault();
+      filterReferrals(new FormData(event.currentTarget));
+    }}>
       <div className="field"><label htmlFor="q">ค้นหาเคส</label><input id="q" name="q" defaultValue={q} maxLength={120} placeholder="เลขอ้างอิงหรือชื่อผู้ป่วย" /></div>
       <div className="field"><label htmlFor="status">สถานะ</label><select id="status" name="status" defaultValue={status ?? ""}><option value="">ทุกสถานะ</option>{statuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></div>
       <div className="field"><label htmlFor="from">ตั้งแต่วันที่</label><input id="from" name="from" type="date" defaultValue={start} /></div>
       <div className="field"><label htmlFor="to">ถึงวันที่</label><input id="to" name="to" type="date" defaultValue={end} /></div>
       <button className="primary-button"><Search size={17} /> ค้นหา</button>
     </form>
-    {error ? <p className="error-box" role="alert">โหลดรายการเคสไม่สำเร็จ กรุณาลองอีกครั้ง</p> :
+    {!queue ? <p role="status">กำลังโหลดรายการเคส…</p> : queue.error ? <p className="error-box" role="alert">โหลดรายการเคสไม่สำเร็จ กรุณาลองอีกครั้ง</p> :
     <section className="queue">
-      <h2>ใบส่งต่อ <small>{count ?? 0} เคส</small></h2>
-      {referrals.length === 0 && <p className="card empty-state">ไม่พบเคสตามเงื่อนไข</p>}
-      {referrals.map((referral) => <details className="card case" key={referral.id}>
+      <h2>ใบส่งต่อ <small>{queue.count} เคส</small></h2>
+      {queue.referrals.length === 0 && <p className="card empty-state">ไม่พบเคสตามเงื่อนไข</p>}
+      {queue.referrals.map((referral) => <details className="card case" key={referral.id}>
         <summary>
           <div><strong>{referral.patient_name || "ไม่ทราบชื่อผู้ป่วย"}</strong><small>{referral.reference}</small></div>
           <div className="queue-time"><small>ส่งเมื่อ</small>{displayTime(referral.created_at)}</div>
@@ -117,13 +168,13 @@ export default async function Staff({ searchParams }: { searchParams: Promise<Pa
             {referral.arrived_at && <div><dt>มาถึงเมื่อ</dt><dd>{displayTime(referral.arrived_at)}</dd></div>}
             {referral.closed_at && <div><dt>ปิดเคสเมื่อ</dt><dd>{displayTime(referral.closed_at)}</dd></div>}
           </dl>
-          {referral.status !== "closed" && <AdvanceButton id={referral.id} current={referral.status} />}
+          {referral.status !== "closed" && <AdvanceButton id={referral.id} current={referral.status} refresh={refresh} />}
         </div>
       </details>)}
-      {(page > 1 || (count ?? 0) > page * pageSize) && <nav className="pagination" aria-label="หน้ารายการ">
-        {page > 1 && <Link className="secondary-button" href={pageLink(page - 1)}>ก่อนหน้า</Link>}
+      {(page > 1 || queue.count > page * pageSize) && <nav className="pagination" aria-label="หน้ารายการ">
+        {page > 1 && <button className="secondary-button" onClick={() => changePage(page - 1)}>ก่อนหน้า</button>}
         <span>หน้า {page}</span>
-        {(count ?? 0) > page * pageSize && <Link className="secondary-button" href={pageLink(page + 1)}>ถัดไป</Link>}
+        {queue.count > page * pageSize && <button className="secondary-button" onClick={() => changePage(page + 1)}>ถัดไป</button>}
       </nav>}
     </section>}
   </main>;

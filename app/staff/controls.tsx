@@ -1,23 +1,15 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState } from "react";
 import { advance } from "./actions";
 import { nextActions, type Status } from "@/lib/referral";
 
-export function QueueRefresh() {
-  const router = useRouter();
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 15000);
-    return () => window.clearInterval(timer);
-  }, [router]);
-  return null;
-}
-
-export function AdvanceButton({ id, current }: { id: string; current: Exclude<Status, "closed"> }) {
-  const [error, action, pending] = useActionState(advance, "");
+export function AdvanceButton({ id, current, refresh }: { id: string; current: Exclude<Status, "closed">; refresh: () => void }) {
+  const [error, action, pending] = useActionState(async (previous: string, form: FormData) => {
+    const result = await advance(previous, form);
+    refresh();
+    return result;
+  }, "");
   return <form action={action} className="advance-form">
     <input type="hidden" name="id" value={id} />
     <input type="hidden" name="current" value={current} />
