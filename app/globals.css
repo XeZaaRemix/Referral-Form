@@ -141,3 +141,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
   .form-bottom .primary-button { width: 100%; }
   .staff-heading { align-items: flex-start; flex-direction: column; }
 }
+
+.clinical-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

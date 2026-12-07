@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { clinicalFields, type ClinicalDetails } from "@/lib/clinical-fields";
 import { ClipboardList, LogOut, Search } from "lucide-react";
 import { bangkokDate, displayTime, statuses, statusLabels, type Status } from "@/lib/referral";
 import { browserClient } from "@/lib/supabase";
@@ -9,6 +10,7 @@ import { AdvanceButton } from "./controls";
 
 type Referral = {
   id: string;
+  clinical_details: ClinicalDetails | null;
   reference: string;
   status: Status;
   created_at: string;
@@ -69,7 +71,7 @@ export default function Staff() {
       const startTime = bangkokDate(start + "T00:00");
       const endTime = bangkokDate(end + "T23:59");
       let query = client!.from("referrals")
-        .select("id, reference, status, created_at, patient_name, patient_age, symptoms, incident_at, expected_at, contact_name, contact_phone, accepted_at, arrived_at, closed_at", { count: "exact" })
+        .select("id, reference, status, clinical_details, created_at, patient_name, patient_age, symptoms, incident_at, expected_at, contact_name, contact_phone, accepted_at, arrived_at, closed_at", { count: "exact" })
         .order("created_at", { ascending: false }).order("id", { ascending: false })
         .range((page - 1) * pageSize, page * pageSize - 1);
       if (q) {
@@ -158,8 +160,17 @@ export default function Staff() {
           <span className={"status " + referral.status}>{statusLabels[referral.status]}</span>
         </summary>
         <div className="case-body">
-          <h3>อาการหรือเหตุที่เกิด</h3><p className="symptoms">{referral.symptoms}</p>
+          {referral.clinical_details?.reason && <>
+            <h3>เหตุผลที่ส่งต่อ</h3><p className="symptoms">{referral.clinical_details.reason}</p>
+          </>}
+          <h3>ประวัติแพ้ยา</h3><p className="symptoms">{referral.clinical_details?.drug_allergies || "ไม่ได้บันทึก"}</p>
+          <h3>อาการสำคัญและประวัติ</h3><p className="symptoms">{referral.symptoms}</p>
           <dl className="case-details">
+            {clinicalFields.map(({ name, label }) => {
+              const value = referral.clinical_details?.[name];
+              if (!value || name === "reason" || name === "drug_allergies") return null;
+              return <div key={name}><dt>{label}</dt><dd className="clinical-value">{value}</dd></div>;
+            })}
             <div><dt>อายุ</dt><dd>{referral.patient_age === null ? "ไม่ระบุ" : referral.patient_age + " ปี"}</dd></div>
             <div><dt>เวลาเกิดเหตุ</dt><dd>{displayTime(referral.incident_at)}</dd></div>
             <div><dt>ผู้ติดต่อ</dt><dd>{referral.contact_name || "ไม่ระบุ"}</dd></div>

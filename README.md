@@ -4,7 +4,7 @@
 
 ## ตั้งค่าด้วย Supabase
 
-1. เปิด **SQL Editor** ของ Supabase แล้วรันไฟล์ใน `supabase/migrations` ตามลำดับ บนโปรเจกต์ที่มีตารางเดิมแล้ว ให้รันเฉพาะ `20261207010000_public_submission.sql`
+1. เปิด **SQL Editor** ของ Supabase แล้วรันไฟล์ใน `supabase/migrations` ตามลำดับ บนโปรเจกต์ที่มีตารางเดิมแล้ว ให้รันเฉพาะไฟล์ที่ยังไม่ได้ใช้ตามลำดับ หากใช้รุ่น GitHub Pages เดิมอยู่แล้ว ให้รัน `20261207020000_clinical_referral.sql` ก่อนเผยแพร่เว็บรุ่นนี้
 2. ใน **Authentication** ปิดการสมัครบัญชีเอง แล้วสร้างบัญชีทดสอบจากหน้า **Users** โดยใช้บัญชีที่ยืนยันอีเมลแล้ว คัดลอก UUID ของบัญชี
 3. ให้สิทธิ์บัญชีผ่าน SQL Editor โดยแทนค่า UUID ในตัวอย่าง
 
@@ -36,6 +36,8 @@ npm run typecheck
 ใน GitHub ตั้ง **Settings → Pages → Source** เป็น **GitHub Actions** แล้วตั้ง `NEXT_PUBLIC_SUPABASE_URL` และ `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ใน **Settings → Secrets and variables → Actions → Variables** ใช้เฉพาะ Publishable key หรือ anon key ที่เปิดเผยได้
 
 เมื่อ push ไปที่ `main` หรือรัน workflow **Deploy GitHub Pages** ด้วยตนเอง GitHub จะสร้างและเผยแพร่ไฟล์ static ให้ ส่งลิงก์จากหน้า **Settings → Pages** ให้ผู้กรอกแบบฟอร์ม ส่วนเจ้าหน้าที่กด **สำหรับเจ้าหน้าที่** ที่หัวเว็บเพื่อเข้าสู่ระบบ
+
+เมื่อส่งใบสำเร็จ ผู้ส่งดาวน์โหลด PDF จากหน้าที่แสดงเลขอ้างอิงได้
 
 Supabase รับใบส่งต่อผ่านฟังก์ชันที่จำกัดรวม 30 ครั้งต่อนาที ผู้กรอกแบบฟอร์มได้รับเฉพาะเลขอ้างอิง สิทธิ์อ่านเคสและเปลี่ยนสถานะตรวจที่ Supabase ตามบัญชีเจ้าหน้าที่
 

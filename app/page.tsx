@@ -7,7 +7,7 @@ export default function Home() {
       <div className="intro">
         <span className="intro-icon"><ClipboardPlus size={28} /></span>
         <h1>ใบส่งต่อผู้ป่วย</h1>
-        <p>สำหรับญาติหรือผู้นำส่ง กรอกข้อมูลให้เจ้าหน้าที่โรงพยาบาลเตรียมรับผู้ป่วยล่วงหน้า</p>
+        <p>กรอกข้อมูลการส่งต่อให้สถานพยาบาลปลายทางเตรียมรับผู้ป่วยล่วงหน้า</p>
       </div>
       <aside className="emergency">
         <PhoneCall size={21} />
