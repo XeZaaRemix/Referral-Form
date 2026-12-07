@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clinicalFields, type ClinicalField } from "./clinical-fields";
 
 export const statuses = ["pending", "accepted", "arrived", "closed"] as const;
 export type Status = (typeof statuses)[number];
@@ -18,7 +19,19 @@ export function bangkokDate(value: string) {
 const optionalDate = z.string().refine((v) => !v || bangkokDate(v) !== null, "กรุณาระบุวันและเวลาให้ถูกต้อง").transform((v) => v ? bangkokDate(v) : null);
 const optionalName = z.string().max(120, "กรอกได้สูงสุด 120 ตัวอักษร").transform((v) => v || null);
 
+const clinicalShape = Object.fromEntries(clinicalFields.map((field) => [
+  field.name,
+  z.string()
+    .min("required" in field ? 1 : 0, "กรุณากรอกข้อมูล")
+    .max(field.maxLength, "ข้อมูลยาวเกินกำหนด"),
+])) as Record<ClinicalField, z.ZodString>;
+clinicalShape.referral_date = clinicalShape.referral_date.refine(
+  (value) => bangkokDate(value + "T00:00") !== null,
+  "กรุณาระบุวันที่ให้ถูกต้อง",
+);
+
 export const referralSchema = z.object({
+  ...clinicalShape,
   patient_name: optionalName,
   patient_age: z.string().refine((v) => !v || (/^\d{1,3}$/.test(v) && Number(v) <= 130), "กรุณากรอกอายุระหว่าง 0 ถึง 130 ปี").transform((v) => v ? Number(v) : null),
   symptoms: z.string().min(1, "กรุณาระบุอาการหรือเหตุที่เกิด").max(1500, "กรอกได้สูงสุด 1,500 ตัวอักษร"),
