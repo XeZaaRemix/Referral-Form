@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Activity, LockKeyhole } from "lucide-react";
 import Link from "next/link";
+import "@fontsource-variable/noto-sans-thai";
 import "./globals.css";
 
 export const metadata: Metadata = {
