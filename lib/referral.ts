@@ -1,12 +1,24 @@
 import { z } from "zod";
 import { clinicalFields, type ClinicalField } from "./clinical-fields";
 
-export const statuses = ["pending", "accepted", "arrived", "closed"] as const;
+export const statuses = ["pending", "accepted", "arrived", "closed", "rejected"] as const;
 export type Status = (typeof statuses)[number];
+export type OpenStatus = "pending" | "accepted" | "arrived";
 export const statusLabels: Record<Status, string> = {
-  pending: "รอรับเคส", accepted: "รับเคสแล้ว", arrived: "ผู้ป่วยมาถึง", closed: "ปิดเคส",
+  pending: "รอรับเคส", accepted: "รับเคสแล้ว", arrived: "ผู้ป่วยมาถึง", closed: "ปิดเคส", rejected: "ปฏิเสธ/ยกเลิก",
 };
-export const nextActions = { pending: "รับเคส", accepted: "บันทึกผู้ป่วยมาถึง", arrived: "ปิดเคส" };
+export const nextActions: Record<OpenStatus, string> = { pending: "รับเคส", accepted: "บันทึกผู้ป่วยมาถึง", arrived: "ปิดเคส" };
+export const eventLabels: Record<string, string> = {
+  accepted: "รับเคส", arrived: "ผู้ป่วยมาถึง", closed: "ปิดเคส", rejected: "ปฏิเสธ/ยกเลิก",
+};
+
+export function isOpen(status: Status): status is OpenStatus {
+  return status === "pending" || status === "accepted" || status === "arrived";
+}
+
+export function canReject(status: Status) {
+  return status === "pending" || status === "accepted";
+}
 
 export function bangkokDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
