@@ -49,9 +49,18 @@ function wrap(context: CanvasRenderingContext2D, value: string, width: number) {
   return lines;
 }
 
+// The page already ships Noto Sans Thai; system fonts such as Tahoma are missing on Android, Linux and some iPhones.
+const fontFamily = '"Noto Sans Thai Variable", Tahoma, "Leelawadee UI", sans-serif';
+const fontSample = "ใบส่งต่อผู้ป่วย RF-0123456789 ABCabc";
+
 export async function saveReferralPdf(reference: string, values: NonNullable<SubmissionState["values"]>) {
+  await Promise.all([
+    document.fonts.load(`27px ${fontFamily}`, fontSample),
+    document.fonts.load(`bold 27px ${fontFamily}`, fontSample),
+  ]).catch(() => undefined);
   await document.fonts.ready;
   const pdf = new jsPDF({ format: "a4", compress: true });
+  pdf.setProperties({ title: "ใบส่งต่อผู้ป่วย " + reference });
   const canvas = document.createElement("canvas");
   canvas.width = 1240;
   canvas.height = 1754;
@@ -61,7 +70,7 @@ export async function saveReferralPdf(reference: string, values: NonNullable<Sub
 
   const margin = 76;
   const width = canvas.width - margin * 2;
-  const bodyFont = "27px Tahoma, Arial, sans-serif";
+  const bodyFont = `27px ${fontFamily}`;
   let y = 0;
   let page = 1;
 
@@ -76,7 +85,7 @@ export async function saveReferralPdf(reference: string, values: NonNullable<Sub
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.textBaseline = "top";
     y = margin;
-    line("ใบส่งต่อผู้ป่วย", "bold 46px Tahoma, Arial, sans-serif", "#143a46");
+    line("ใบส่งต่อผู้ป่วย", `bold 46px ${fontFamily}`, "#143a46");
     y += 64;
     line("เลขอ้างอิง " + reference, bodyFont, "#374151");
     y += 64;
@@ -99,11 +108,11 @@ export async function saveReferralPdf(reference: string, values: NonNullable<Sub
   startPage();
   for (const [title, keys] of sections) {
     ensureSpace(132);
-    line(title, "bold 33px Tahoma, Arial, sans-serif", "#143a46");
+    line(title, `bold 33px ${fontFamily}`, "#143a46");
     y += 50;
     for (const key of keys) {
       ensureSpace(84);
-      line(labels.get(key)!, "bold 27px Tahoma, Arial, sans-serif", "#111827");
+      line(labels.get(key)!, `bold 27px ${fontFamily}`, "#111827");
       y += 40;
       context.font = bodyFont;
       const value = values[key] || "ไม่ได้ระบุ";

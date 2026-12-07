@@ -3,6 +3,8 @@ import { Activity, LockKeyhole } from "lucide-react";
 import Link from "next/link";
 import "@fontsource-variable/noto-sans-thai";
 import "./globals.css";
+import { contentSecurityPolicy } from "@/lib/csp";
+import { FrameGuard } from "./frame-guard";
 
 export const metadata: Metadata = {
   title: "Referral Form | ระบบส่งต่อผู้ป่วย",
@@ -12,7 +14,12 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="th">
+      <head>
+        {process.env.NODE_ENV === "production" && <meta httpEquiv="Content-Security-Policy" content={contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL)} />}
+        <meta name="referrer" content="no-referrer" />
+      </head>
       <body>
+        <FrameGuard />
         <header className="site-header">
           <div className="header-inner">
             <Link href="/" className="brand">

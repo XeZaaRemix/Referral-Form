@@ -1,9 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { ArrowRight, CircleCheck, ClipboardPlus, Download, HeartPulse, ListChecks, LockKeyhole, Stethoscope, UserRound } from "lucide-react";
 import { clinicalFields, type ClinicalField } from "@/lib/clinical-fields";
 import { submitReferral, type SubmissionState } from "./actions";
+import { Turnstile, turnstileSiteKey } from "./turnstile";
+
+const privacyNoticeUrl = process.env.NEXT_PUBLIC_PRIVACY_NOTICE_URL ?? "";
 
 const sections = [
   { id: "transfer", label: "ข้อมูลการส่งต่อ", icon: ClipboardPlus },
@@ -37,7 +40,11 @@ function Field({ name, label, state, type = "text", placeholder, required, area,
 
 export default function ReferralForm() {
   const [pdfStatus, setPdfStatus] = useState<"ready" | "busy" | "error">("ready");
-  const [state, action, pending] = useActionState(submitReferral, {});
+  const clientKey = useRef<string | null>(null);
+  const [state, action, pending] = useActionState((previous: SubmissionState, form: FormData) => {
+    clientKey.current ??= crypto.randomUUID();
+    return submitReferral(previous, form, clientKey.current);
+  }, {});
   async function downloadPdf() {
     if (!state.reference || !state.values) return;
     setPdfStatus("busy");
@@ -122,9 +129,16 @@ export default function ReferralForm() {
         </div>
       </section>
       <div className="card form-bottom">
+        <p className="form-privacy">
+          <LockKeyhole size={16} />
+          <span>
+            โรงพยาบาลปลายทางใช้ข้อมูลนี้เพื่อเตรียมรับและดูแลผู้ป่วยเท่านั้น เฉพาะเจ้าหน้าที่ที่ได้รับสิทธิ์จึงเปิดดูได้ และทุกการเปิดดูมีการบันทึกไว้
+            {privacyNoticeUrl && <> <a href={privacyNoticeUrl} target="_blank" rel="noopener noreferrer">อ่านประกาศความเป็นส่วนตัว</a></>}
+          </span>
+        </p>
+        {turnstileSiteKey ? <Turnstile resetKey={state.attempt ?? 0} /> : <p className="error-box" role="alert">ระบบยังไม่เปิดรับข้อมูล กรุณาติดต่อโรงพยาบาลโดยตรง</p>}
         {state.error && <p className="error-box" role="alert">{state.error}</p>}
-        <small className="form-privacy"><LockKeyhole size={16} /> ข้อมูลนี้ใช้เพื่อประสานงานการรับผู้ป่วย</small>
-        <button className="primary-button" disabled={pending}>{pending ? "กำลังส่งข้อมูล…" : "ส่งข้อมูลให้โรงพยาบาล"} <ArrowRight size={18} /></button>
+        <button className="primary-button" disabled={pending || !turnstileSiteKey}>{pending ? "กำลังส่งข้อมูล…" : "ส่งข้อมูลให้โรงพยาบาล"} <ArrowRight size={18} /></button>
       </div>
     </form>
   </div>;
